@@ -33,7 +33,7 @@ See **Multi-Region Configuration** below before touching anything region-specifi
 - **Leaflet** — map rendering, custom DivIcon markers, CartoDB raster tiles (light_all / dark_all)
 - **TanStack React Query** — data fetching and caching
 - **Recharts** — historical data charts in station panel
-- **vite-plugin-pwa** — service worker generation (Workbox) and PWA manifest. Note: v1.2.0 supports Vite up to v7 only. Do not upgrade Vite to v8 until a compatible vite-plugin-pwa version (≥30 days old) is available.
+- **vite-plugin-pwa** — service worker generation (Workbox) and PWA manifest. vite-plugin-pwa 1.3.0+ supports Vite 8, so it no longer blocks a Vite 8 upgrade. The blocker is now `@vitejs/plugin-react` 5.x, which supports Vite up to v7 only — moving to Vite 8 means upgrading it to 6.x as well. Treat that as its own Tier 2 branch.
 
 ## Dependency Policy — STRICTLY ENFORCED
 - **Always ask the user before any `npm install`** — present package name, version, and publish date for approval
@@ -41,24 +41,46 @@ See **Multi-Region Configuration** below before touching anything region-specifi
 - **30-day minimum age** — only install package versions published at least 30 days ago
 - **Axios is permanently banned** — a prior machine was infected via a malicious Axios package. Use native `fetch` via `apiGet()` in `src/api/client.ts` for all HTTP requests.
 
-## Pinned Package Versions (as of 2026-04-14)
+## Pinned Package Versions (as of 2026-12-15)
 
 | Package | Version |
 |---|---|
 | react + react-dom | 19.2.4 |
-| react-router-dom | 7.13.1 |
+| react-router-dom | 7.18.5 |
 | @tanstack/react-query | 5.90.21 |
 | leaflet | 1.9.4 |
 | @types/leaflet | 1.9.21 |
 | recharts | 3.8.0 |
+| react-icons | 5.6.0 |
 | tailwindcss | 4.2.1 |
-| vite | 7.3.1 |
+| vite | 7.3.8 |
 | @vitejs/plugin-react | 5.1.4 |
 | @tailwindcss/vite | 4.2.1 |
 | vite-plugin-pwa | 1.2.0 |
 | typescript | 5.9.3 |
 | @types/react | 19.2.14 |
 | @types/react-dom | 19.2.3 |
+| vitest | 4.1.7 |
+
+### Transitive overrides (`overrides` in package.json)
+Exact pins on indirect dependencies, used to apply security fixes that `npm audit fix` would otherwise
+pull in at a version younger than 30 days. **Remove an override once the parent package's normal
+resolution reaches a fixed version on its own** — they freeze those packages otherwise.
+
+| Package | Pin | Why |
+|---|---|---|
+| esbuild | 0.28.1 | security fix (pre-existing) |
+| browserslist | 4.29.5 | audit: memory growth / prototype write (≤4.28.6) |
+| caniuse-lite, electron-to-chromium, node-releases, update-browserslist-db | 1.0.30001826, 1.5.486, 2.0.64, 1.3.4 | browserslist's own deps — without pins, npm resolved same-day releases |
+| baseline-browser-mapping | 2.11.37 | audit: DoS (<2.11.0) |
+| brace-expansion@^2 / @^5 | 2.1.8 / 5.0.13 | audit: quadratic expansion DoS |
+| fast-uri | 3.1.9 | audit: authority injection / host confusion |
+| serialize-javascript | 7.1.4 | audit: XSS (<7.1.3) |
+| source-map-js | 1.2.2 | audit: event-loop DoS (<1.2.2) |
+
+**npm bug:** with npm 10.9.x, any install that changes vitest's version fails with
+`Cannot read properties of null (reading 'edgesOut')` while resolving vitest's optional browser
+peers. That is why vitest is still 4.1.7 (4.1.12 fixes two `@vitest/mocker` advisories). Other installs work.
 
 ## API
 - **Base URL:** `https://api.hcdp.ikewai.org`
@@ -103,7 +125,7 @@ Thin shell: sets up `QueryClientProvider`, `AppProvider`, and `BrowserRouter`, t
 - Map modes defined as `MapMode` type in `MapLegend.tsx`: `status` | variable standard_names (e.g. `Tair_1_Avg`, `WS_1_Avg`). The Station Network's options come from `mapModeOptions(region)` in `Map/mapModes.ts`.
 - **Water Level** (`Wlvl_1_Avg`) is offered only where `REGION.streamGauges` is true (American Samoa). Each gauge measures from its own reference point, so levels are **not comparable between gauges**: markers use one solid colour (`WATER_LEVEL_HEX`) with the value on the pill, not a ramp, and the list's "By Value" sort is disabled in this mode. Don't add a colour scale for it.
 - **Stream gauges** are identified from data, not config: the API has no station-type field and names are inconsistent (only 1417 says "stream gauge"). `useStreamGauges()` returns the stations that reported `Wlvl_1_Avg` in the last 7 days, and `StationList`/`StationCard` show a "Stream gauge" tag for them. It only runs when `REGION.streamGauges` is true.
-- **Grouping (clustering)** — Station Network map only (`cluster` prop; the My Stations map omits it). Below zoom 11 (`CLUSTER_MAX_ZOOM` = 10) stations whose markers fall within 50px merge into one group marker; from zoom 11 every station is drawn on its own. Hand-rolled greedy clustering in `Map/cluster.ts` (no dependency) on projected pixels, so it only recomputes on `zoomend` and data changes, not on pan. Styles: **Median** (default; median not mean, so one bad sensor can't drag a group) and **Range** (low–high, gradient fill), switchable on the map and saved as `settings.mapGroup`. Status mode and Water Level always show a station count with a ring of member colours — water levels must never be combined. Wind groups drop the direction arrow. Tapping a group flies to fit its stations. Open stakeholder question: rainfall groups show the median, which reads "0.00" when only one station got rain — the wettest station may be the better summary.
+- **Grouping (clustering)** — Station Network map only (`cluster` prop; the My Stations map omits it). Below zoom 11 (`CLUSTER_MAX_ZOOM` = 10) stations whose markers fall within 50px merge into one group marker; from zoom 11 every station is drawn on its own. Hand-rolled greedy clustering in `Map/cluster.ts` (no dependency) on projected pixels, so it only recomputes on `zoomend` and data changes, not on pan. Styles: **Median** (default; median not mean, so one bad sensor can't drag a group), **Range** (low–high, gradient fill) and **Off** (no grouping), switchable on the map and saved as `settings.mapGroup`. Status mode and Water Level always show a station count with a ring of member colours — water levels must never be combined. Wind groups drop the direction arrow. Tapping a group flies to fit its stations. Open stakeholder question: rainfall groups show the median, which reads "0.00" when only one station got rain — the wettest station may be the better summary.
 - `maxBounds` comes from `REGION.mapMaxBounds` with `maxBoundsViscosity: 1.0`. This was a hardcoded Hawaii box and silently snapped other regions' maps into the mid-Pacific — if a region's map won't sit where you set `mapCenter`, check this first.
 
 ### StationDetail (full-page station view)
@@ -133,7 +155,7 @@ don't lose their saved stations — that app shipped before regions existed. Eve
 a `-<region id>` suffix (`mesonet-favorites-american_samoa`). In production each region is its own
 origin so this is belt-and-braces, but in dev they share `localhost` — without the suffix, American
 Samoa inherits Hawaii's saved map camera and opens on empty ocean.
-- `useSettings` — darkMode, units, view/homeView, homeVarId, mapMode, map camera (mapLat/mapLng/mapZoom), favSort, listSortBy, listIslandFilter. Camera defaults come from `REGION.mapCenter`/`REGION.mapZoom`.
+- `useSettings` — darkMode, units, view (map/list; HomeScreen aliases it as `homeView`), homeVarId, mapMode, mapGroup, map camera (mapLat/mapLng/mapZoom), favSort, listSortBy, listIslandFilter. Camera defaults come from `REGION.mapCenter`/`REGION.mapZoom`.
 - `useFavorites` — Set of favorited station IDs
 
 ## Deploy Workflow
@@ -239,4 +261,8 @@ copy system for ~10 strings. Keep new glossary copy region-neutral.
 - Star markers on map for favorites were tried and removed (hard to read) — circles only for now.
 - **Guam is planned for next year**, not now. `location=guam` returns `[]` from the API today. When it lands, confirm the `location` slug against the API before adding a `REGIONS` entry — the slugs are not guessable (`american-samoa` and `samoa` both return `[]`).
 - The glossary and Help copy are shared across regions and written region-neutrally on purpose. If a region ever needs genuinely different copy, add it to `RegionConfig.links` rather than branching in components.
-- Vite 7.3.1 has 3 dev-server CVEs (path traversal, fs.deny bypass, arbitrary file read). These are **dev server only** and cannot be exploited in the Cloudflare Pages production deployment (static output; no dev server runs there). They will be resolved when vite-plugin-pwa releases a version supporting Vite 8 that is ≥30 days old.
+- **Open `npm audit` findings (as of 2026-12-15) — all build/dev/test tooling; none reach the static production bundle on Cloudflare Pages:**
+  - `cross-spawn` 7.0.6 (critical, Windows-only command injection) — fix 7.1.1 published 2026-11-28; eligible from 2026-12-28.
+  - `terser` 5.46.1 (sourcemap content leak) — fix 5.51.3 published 2026-11-20; eligible from 2026-12-20.
+  - `vitest` / `@vitest/mocker` 4.1.7 — fix 4.1.12 is old enough but blocked by the npm bug above.
+  - `glob` / `minimatch` via `workbox-build` → `vite-plugin-pwa` — npm's only suggested fix is a downgrade; leave until workbox updates.
