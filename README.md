@@ -82,12 +82,12 @@ other one's saved map camera and favorites.
 |---|---|---|
 | React | 19.2.4 | UI |
 | TypeScript | 5.9.3 | Type safety |
-| Vite | 7.3.6 | Build tool |
+| Vite | 7.3.8 | Build tool |
 | Tailwind CSS v4 | 4.2.1 | Styling |
 | Leaflet | 1.9.4 | Map rendering |
 | TanStack React Query | 5.90.21 | Data fetching & caching |
 | Recharts | 3.8.0 | Historical data charts |
-| react-router-dom | 7.18.2 | Client-side routing |
+| react-router-dom | 7.18.5 | Client-side routing |
 | vite-plugin-pwa | 1.2.0 | Service worker & PWA manifest |
 
 All packages are pinned to exact versions. See [dependency policy](#dependency-policy) below.
